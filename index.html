@@ -1,0 +1,599 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="dark" />
+<link rel="icon" href="data:," />
+<title>Termux Hacker WINBOY ALI</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700;800&display=swap" rel="stylesheet">
+<style>
+  * { box-sizing: border-box; }
+  :root{
+    --g:#00e63c;
+    --bright:#52ff6e;
+    --name:#b6ff2e;
+    --dim:#009e2c;
+    --val:#eaffea;
+    --bg:#000;
+  }
+  html,body{ height:100%; }
+  body{
+    margin:0; background:var(--bg); color:var(--g);
+    font-family:"JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    display:flex; flex-direction:column; height:100dvh; overflow:hidden;
+    padding-bottom:max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px));
+  }
+  ::selection{ background:var(--g); color:#000; }
+
+  .errline{
+    color:#f2f2f2; font-size:clamp(8px,2.15vw,13px);
+    padding:8px 10px 2px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+    flex:0 0 auto;
+  }
+
+  #screen{
+    flex:1 1 auto; overflow-y:auto; overflow-x:hidden;
+    padding:2px 10px 14px; scrollbar-width:thin; scrollbar-color:var(--dim) #000;
+    -webkit-overflow-scrolling:touch;
+  }
+  #screen::-webkit-scrollbar{ width:5px; }
+  #screen::-webkit-scrollbar-thumb{ background:var(--dim); }
+
+  .wrap{ max-width:760px; margin:0 auto; }
+
+  #hero{ display:block; width:min(540px,100%); height:auto; margin:0 auto; }
+
+  .promptline{ font-size:clamp(13px,3.8vw,17px); font-weight:700; margin:2px 0 8px; white-space:nowrap; }
+  .pname{ color:var(--name); text-shadow:0 0 8px rgba(182,255,46,.45); }
+  .phost{ color:var(--bright); }
+  .ppath{ color:var(--val); }
+  .blockcursor{
+    display:inline-block; width:.62em; height:1.05em; margin-left:6px;
+    background:var(--bright); vertical-align:text-bottom;
+    animation:blink 1.05s steps(1) infinite;
+  }
+  @keyframes blink{ 50%{ opacity:0; } }
+
+  fieldset.lab{
+    border:1.5px solid var(--g); margin:0; padding:10px 8px 12px; min-width:0;
+    box-shadow:0 0 14px rgba(0,230,60,.14) inset;
+  }
+  fieldset.lab legend{
+    padding:0 10px; text-align:center; font-weight:800; color:var(--bright);
+    font-size:clamp(13px,4vw,19px); letter-spacing:.5px; white-space:nowrap;
+    text-shadow:0 0 10px rgba(82,255,110,.55);
+  }
+  .cols{
+    display:grid; grid-template-columns:1fr 1fr; gap:4px 10px;
+    font-size:clamp(8px,2.18vw,14.5px); line-height:1.75;
+  }
+  .cols .row{ white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .ico{ display:inline-block; width:1.3em; text-align:center; }
+  .lbl{ color:var(--bright); font-weight:700; }
+  .val{ color:var(--val); }
+  .bars{ color:var(--bright); letter-spacing:1px; }
+
+  .tagline{
+    border:1.5px solid var(--g); margin-top:12px; padding:7px 6px; text-align:center;
+    font-weight:800; color:var(--bright); white-space:nowrap; overflow:hidden;
+    font-size:clamp(8px,2.3vw,16px);
+    text-shadow:0 0 9px rgba(82,255,110,.5);
+  }
+  .status{
+    display:grid; grid-template-columns:1fr 1.1fr; gap:3px 12px; margin-top:12px;
+    font-size:clamp(8.5px,2.35vw,14.5px); line-height:1.8;
+  }
+  .status .row{ min-width:0; }
+  .ok{ color:var(--bright); font-weight:700; }
+  .quote{ color:var(--val); font-style:italic; }
+  .hint{ color:var(--dim); font-size:clamp(10.5px,2.9vw,13px); margin:10px 0 0; }
+  .hint b{ color:var(--bright); }
+
+  #output{ margin-top:6px; font-size:clamp(12px,3.4vw,15px); line-height:1.65; }
+  #output .line{ white-space:pre-wrap; word-break:break-word; color:var(--val); }
+  #output .line.g{ color:var(--bright); }
+  #output .line.dim{ color:var(--dim); }
+  #output .line.err{ color:#ff5f56; }
+  #output .line.warn{ color:#ffd60a; }
+  #output .cmd-echo{ font-weight:700; color:var(--val); margin-top:8px; }
+  #output a{ color:var(--bright); }
+
+  form#cmdform{
+    display:flex; align-items:center; gap:0; margin-top:8px;
+    font-size:clamp(13px,3.8vw,17px); font-weight:700;
+  }
+  form#cmdform .promptline{ margin:0; }
+  #cmd{
+    flex:1 1 auto; min-width:0; background:transparent; border:0; outline:0;
+    color:var(--val); font:inherit; caret-color:var(--bright);
+    padding:6px 2px 6px 8px; min-height:2.2rem;
+  }
+  #cmd::placeholder{ color:#0a5c22; }
+
+  .extrakeys{
+    flex:0 0 auto; border-top:1px solid #123d1c; background:#020a03;
+    padding:4px 2px calc(4px + max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px)));
+  }
+  .keyrow{ display:flex; }
+  .keyrow button{
+    flex:1 1 0; min-height:42px; background:transparent; border:0; cursor:pointer;
+    color:var(--bright); font:inherit; font-weight:700;
+    font-size:clamp(11px,3.2vw,15px); padding:8px 0;
+    -webkit-tap-highlight-color:transparent;
+  }
+  .keyrow button:active{ background:rgba(0,230,60,.18); }
+  .keyrow button.on{ background:var(--g); color:#000; }
+  .keyrow.small button{ min-height:38px; color:var(--g); font-size:clamp(12px,3.4vw,16px); }
+
+  @media (prefers-reduced-motion: reduce){
+    .blockcursor{ animation:none; }
+  }
+</style>
+</head>
+<body>
+
+<div class="errline">#!/data/data/com.termux/files/usr/bin/bash: No such file or directory</div>
+
+<main id="screen" aria-label="Terminal Termux WINBOY ALI">
+  <div class="wrap">
+    <canvas id="hero" width="640" height="560" role="img"
+      aria-label="Sosok berkerudung terbentuk dari simbol dolar hijau ala Matrix"></canvas>
+
+    <div class="promptline"><span class="pname">WINBOY ALI</span><span class="phost">@Termux</span><span class="ppath">:~$</span><span class="blockcursor" aria-hidden="true"></span></div>
+
+    <fieldset class="lab">
+      <legend>== WINBOY ALI ◆ CYBER LAB ==</legend>
+      <div class="cols">
+        <div class="row"><span class="ico">🐧</span><span class="lbl">OS&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;:</span> <span class="val">Android 14 (aarch64)</span></div>
+        <div class="row"><span class="ico">▣</span><span class="lbl">CPU&nbsp;&nbsp;&nbsp;&nbsp;:</span> <span class="val">8 Cores</span></div>
+        <div class="row"><span class="ico">&gt;_</span><span class="lbl">Termux&nbsp;:</span> <span class="val">v0.118.0</span></div>
+        <div class="row"><span class="ico">▦</span><span class="lbl">RAM&nbsp;&nbsp;&nbsp;&nbsp;:</span> <span class="val">1.04 GB / 3.68 GB</span></div>
+        <div class="row"><span class="ico">◷</span><span class="lbl">Kernel&nbsp;:</span> <span class="val">6.1.75-android14</span></div>
+        <div class="row"><span class="ico">▤</span><span class="lbl">Storage:</span> <span class="val">28 GB / 45 GB</span></div>
+        <div class="row"><span class="ico">◷</span><span class="lbl">Uptime&nbsp;:</span> <span class="val" id="uptime">00:21:17</span></div>
+        <div class="row"><span class="ico">≋</span><span class="lbl">Net&nbsp;&nbsp;&nbsp;&nbsp;:</span> <span class="val">Zong 4G (LTE)</span> <span class="bars">▂▄▆█</span></div>
+        <div class="row"><span class="ico">🐚</span><span class="lbl">Shell&nbsp;&nbsp;:</span> <span class="val">bash 5.2.37</span></div>
+        <div class="row"></div>
+      </div>
+    </fieldset>
+
+    <div class="tagline">&gt;&gt;&gt; Ethical Hacking | Linux | Networking | Cyber Security &lt;&lt;&lt;</div>
+
+    <div class="status">
+      <div class="row"><span class="ok">✅ Tools Loaded:</span> <span class="val">WINBOY ALI:V2</span></div>
+      <div class="row"><span class="val">🚀 Ready for Next Mission...</span></div>
+      <div class="row"><span class="ok">✅ Modules:</span> <span class="val">37 Active</span></div>
+      <div class="row"><span class="quote">"Think Different... Hack Better..."</span> 👑</div>
+      <div class="row"><span class="ok">✅ Network:</span> <span class="val">Connected ✔</span></div>
+      <div class="row"></div>
+    </div>
+
+    <p class="hint">Ketik <b>help</b> lalu Enter untuk melihat daftar perintah.</p>
+
+    <div id="output" aria-live="polite"></div>
+
+    <form id="cmdform" autocomplete="off">
+      <span class="promptline"><span class="pname">WINBOY ALI</span><span class="phost">@Termux</span><span class="ppath">:<span id="cwd">~</span>$</span></span>
+      <input id="cmd" type="text" enterkeyhint="go" autocapitalize="none" autocorrect="off"
+             spellcheck="false" aria-label="Ketik perintah terminal" placeholder="" />
+    </form>
+  </div>
+</main>
+
+<nav class="extrakeys" aria-label="Tombol tambahan Termux">
+  <div class="keyrow">
+    <button type="button" data-key="esc">[ESC]</button>
+    <button type="button" data-key="ctrl" id="ctrlbtn">[CTRL]</button>
+    <button type="button" data-key="alt" id="altbtn">[ALT]</button>
+    <button type="button" data-key="home">[HOME]</button>
+    <button type="button" data-key="end">[END]</button>
+    <button type="button" data-key="pgup">[PGUP]</button>
+    <button type="button" data-key="pgdn">[PGDN]</button>
+  </div>
+  <div class="keyrow small">
+    <button type="button" data-key="tab">TAB</button>
+    <button type="button" data-key="up">↑</button>
+    <button type="button" data-key="down">↓</button>
+    <button type="button" data-key="left">←</button>
+    <button type="button" data-key="right">→</button>
+    <button type="button" data-char="-">-</button>
+    <button type="button" data-char="/">/</button>
+    <button type="button" data-char="~">~</button>
+  </div>
+</nav>
+
+<script>
+(function(){
+  "use strict";
+  var screenEl = document.getElementById('screen');
+  var output   = document.getElementById('output');
+  var form     = document.getElementById('cmdform');
+  var input    = document.getElementById('cmd');
+  var cwdEl    = document.getElementById('cwd');
+  var reduced  = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  /* ---------- Uptime berjalan ---------- */
+  var up = 21*60 + 17;
+  var upEl = document.getElementById('uptime');
+  function pad(n){ return (n<10?'0':'')+n; }
+  setInterval(function(){
+    up++;
+    upEl.textContent = pad(Math.floor(up/3600)) + ':' + pad(Math.floor(up/60)%60) + ':' + pad(up%60);
+  }, 1000);
+
+  /* ---------- Sosok berkerudung dari simbol $ + hujan Matrix ---------- */
+  var cv = document.getElementById('hero');
+  var ctx = cv.getContext('2d');
+  var W = cv.width, H = cv.height;
+
+  function buildGlyphs(){
+    var off = document.createElement('canvas'); off.width = W; off.height = H;
+    var c = off.getContext('2d');
+    c.fillStyle = '#fff';
+    // Kerudung + bahu
+    c.beginPath();
+    c.moveTo(320, 22);
+    c.bezierCurveTo(452, 22, 508, 138, 498, 262);
+    c.bezierCurveTo(492, 342, 524, 384, 578, 442);
+    c.bezierCurveTo(612, 478, 622, 518, 628, 560);
+    c.lineTo(12, 560);
+    c.bezierCurveTo(18, 518, 28, 478, 62, 442);
+    c.bezierCurveTo(116, 384, 148, 342, 142, 262);
+    c.bezierCurveTo(132, 138, 188, 22, 320, 22);
+    c.fill();
+    // Wajah gelap (kosong)
+    c.globalCompositeOperation = 'destination-out';
+    c.beginPath(); c.ellipse(320, 218, 104, 138, 0, 0, Math.PI*2); c.fill();
+    // Garis tepi dalam kerudung
+    c.lineWidth = 9;
+    c.beginPath(); c.ellipse(320, 222, 128, 160, 0, Math.PI*0.95, Math.PI*2.05); c.stroke();
+    // Lipatan kerudung
+    c.lineWidth = 7; c.lineCap = 'round';
+    [[196,120,168,300],[444,120,472,300],[228,70,196,210],[412,70,444,210]].forEach(function(l){
+      c.beginPath(); c.moveTo(l[0],l[1]); c.quadraticCurveTo((l[0]+l[2])/2-14,(l[1]+l[3])/2,l[2],l[3]); c.stroke();
+    });
+    // Ritsleting + tali hoodie
+    c.lineWidth = 6;
+    c.beginPath(); c.moveTo(320,392); c.lineTo(320,560); c.stroke();
+    c.beginPath(); c.moveTo(288,378); c.quadraticCurveTo(278,440,286,492); c.stroke();
+    c.beginPath(); c.moveTo(352,378); c.quadraticCurveTo(362,440,354,492); c.stroke();
+    // Kantong hoodie
+    c.lineWidth = 6;
+    c.beginPath(); c.moveTo(212,560); c.lineTo(252,486); c.lineTo(388,486); c.lineTo(428,560); c.stroke();
+
+    var data = c.getImageData(0,0,W,H).data;
+    var glyphs = [], cell = 11;
+    for (var y = cell/2; y < H; y += cell){
+      for (var x = cell/2; x < W; x += cell){
+        var a = data[((Math.floor(y)*W) + Math.floor(x))*4 + 3];
+        if (a > 120 && Math.random() > 0.06){
+          glyphs.push({ x:x, y:y, a:0.35 + Math.random()*0.65, tw:Math.random()*Math.PI*2 });
+        }
+      }
+    }
+    return glyphs;
+  }
+  var glyphs = buildGlyphs();
+
+  var rainChars = '$01<>/\\|#';
+  var drops = [];
+  for (var i = 0; i < 36; i++){
+    drops.push({ x: 8 + i*18, y: Math.random()*H, s: 1.2 + Math.random()*2.6 });
+  }
+  var matrixOn = true;
+
+  function drawHero(t){
+    ctx.fillStyle = '#000'; ctx.fillRect(0,0,W,H);
+    ctx.font = '700 13px "JetBrains Mono", monospace';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    if (matrixOn){
+      for (var d = 0; d < drops.length; d++){
+        var dr = drops[d];
+        for (var k = 0; k < 7; k++){
+          var yy = dr.y - k*16;
+          if (yy < -10 || yy > H+10) continue;
+          ctx.fillStyle = 'rgba(0,230,60,' + (0.30 - k*0.04) + ')';
+          ctx.fillText(rainChars[Math.floor(Math.random()*rainChars.length)], dr.x, yy);
+        }
+        dr.y += dr.s;
+        if (dr.y - 7*16 > H){ dr.y = -Math.random()*160; dr.s = 1.2 + Math.random()*2.6; }
+      }
+    }
+    ctx.font = '800 13px "JetBrains Mono", monospace';
+    for (var g = 0; g < glyphs.length; g++){
+      var gl = glyphs[g];
+      var flick = reduced ? 1 : (0.82 + 0.18*Math.sin(t/420 + gl.tw));
+      var alpha = Math.min(1, gl.a * flick);
+      ctx.fillStyle = alpha > 0.88 ? 'rgba(140,255,160,'+alpha+')'
+                    : 'rgba(0,235,70,'+alpha+')';
+      ctx.fillText('$', gl.x, gl.y);
+    }
+  }
+  if (reduced){ drawHero(0); }
+  else {
+    var last = 0;
+    (function loop(t){
+      if (t - last > 50){ drawHero(t); last = t; }
+      requestAnimationFrame(loop);
+    })(0);
+  }
+
+  /* ---------- Terminal ---------- */
+  var cwd = '~';
+  var history = [], hIdx = -1;
+  var busy = false;
+
+  function scrollBottom(){ screenEl.scrollTop = screenEl.scrollHeight; }
+  function print(text, cls){
+    var div = document.createElement('div');
+    div.className = 'line' + (cls ? ' ' + cls : '');
+    div.textContent = text;
+    output.appendChild(div);
+    scrollBottom();
+    return div;
+  }
+  function printLines(lines, cls){
+    lines.forEach(function(l){ print(l, cls); });
+  }
+  function echoCmd(cmd){
+    var div = document.createElement('div');
+    div.className = 'line cmd-echo';
+    var name = document.createElement('span'); name.className='pname'; name.textContent='WINBOY ALI';
+    var host = document.createElement('span'); host.className='phost'; host.textContent='@Termux';
+    var path = document.createElement('span'); path.className='ppath'; path.textContent=':'+cwd+'$ ';
+    div.appendChild(name); div.appendChild(host); div.appendChild(path);
+    div.appendChild(document.createTextNode(cmd));
+    output.appendChild(div);
+    scrollBottom();
+  }
+  function staggered(lines, cls, done){
+    busy = true; var i = 0;
+    (function next(){
+      if (i >= lines.length){ busy = false; if (done) done(); return; }
+      print(lines[i++], cls);
+      setTimeout(next, reduced ? 0 : 260);
+    })();
+  }
+
+  var FILES = {
+    '~':        ['tools/', 'modules/', 'readme.txt', 'about.txt', 'mission.txt'],
+    '~/tools':  ['nmap', 'python', 'git', 'curl', 'openssh', 'nano'],
+    '~/modules':['linux-basics', 'networking', 'cyber-security', 'ethical-hacking']
+  };
+  var CAT = {
+    'readme.txt': ['WINBOY ALI : CYBER LAB', 'Terminal simulasi di browser — ketik help untuk mulai.', 'Think Different... Hack Better...'],
+    'about.txt':  ['WINBOY ALI — Ethical Hacking | Linux | Networking | Cyber Security'],
+    'mission.txt':['Misi berikutnya: belajar Linux, jaga keamanan akun sendiri,', 'dan gunakan ilmu hanya untuk hal yang legal & bermanfaat.']
+  };
+
+  function sysinfo(){
+    printLines([
+      '== WINBOY ALI ◆ CYBER LAB ==',
+      'OS      : Android 14 (aarch64)',
+      'Termux  : v0.118.0',
+      'Kernel  : 6.1.75-android14',
+      'Uptime  : ' + upEl.textContent,
+      'Shell   : bash 5.2.37',
+      'CPU     : 8 Cores',
+      'RAM     : 1.04 GB / 3.68 GB',
+      'Storage: 28 GB / 45 GB',
+      'Net     : Zong 4G (LTE)  ▂▄▆█'
+    ], 'g');
+  }
+
+  function run(raw){
+    var cmd = raw.trim();
+    echoCmd(raw);
+    if (!cmd) return;
+    var parts = cmd.split(/\s+/);
+    var base = parts[0].toLowerCase();
+    var arg = parts.slice(1).join(' ');
+
+    switch(base){
+      case 'help': case '?':
+        printLines([
+          'Perintah yang tersedia:',
+          '  help        daftar perintah ini',
+          '  sysinfo     info sistem WINBOY ALI CYBER LAB',
+          '  banner      tampilkan banner lagi',
+          '  tools       daftar tools yang dimuat',
+          '  modules     daftar modul aktif (37)',
+          '  ls          isi folder    cd <folder>  pindah folder',
+          '  cat <file>  baca file     pwd          folder saat ini',
+          '  whoami      siapa saya    date         tanggal & jam',
+          '  ping        cek koneksi (simulasi)',
+          '  hack        mode misi (simulasi aman)',
+          '  matrix      nyala/matikan hujan Matrix',
+          '  theme <warna>  green | cyan | amber | red',
+          '  blog        buka devxyz123.blogspot.com',
+          '  echo <teks> tampilkan teks',
+          '  history     riwayat perintah',
+          '  clear       bersihkan layar'
+        ]); break;
+      case 'sysinfo': case 'neofetch': case 'info': sysinfo(); break;
+      case 'banner':
+        printLines(['== WINBOY ALI ◆ CYBER LAB ==',
+          '>>> Ethical Hacking | Linux | Networking | Cyber Security <<<',
+          '✅ Tools Loaded : WINBOY ALI:V2   ✅ Modules : 37 Active',
+          '✅ Network : Connected ✔   "Think Different... Hack Better..." 👑'], 'g'); break;
+      case 'tools':
+        printLines(['Tools Loaded : WINBOY ALI:V2',
+          '  nmap  python  git  curl  openssh  nano  wget  vim'], 'g'); break;
+      case 'modules':
+        printLines(['Modules : 37 Active',
+          '  linux-basics · networking · cyber-security · ethical-hacking', '  + 33 modul belajar lainnya'], 'g'); break;
+      case 'ls': print((FILES[cwd]||[]).join('   '), 'g'); break;
+      case 'pwd': print(cwd === '~' ? '/data/data/com.termux/files/home' : '/data/data/com.termux/files/home/' + cwd.slice(2)); break;
+      case 'cd': {
+        var target = (arg || '~').replace(/\/$/,'');
+        if (target === '~' || target === '..' || target === '') cwd = '~';
+        else if (FILES['~/'+target]) cwd = '~/'+target;
+        else if (FILES[target]) cwd = target;
+        else { print('bash: cd: ' + arg + ': No such file or directory', 'err'); break; }
+        cwdEl.textContent = cwd; break;
+      }
+      case 'cat':
+        if (CAT[arg]) printLines(CAT[arg]);
+        else print('cat: ' + (arg||'') + ': No such file or directory', 'err');
+        break;
+      case 'whoami': print('WINBOY ALI — Ethical Hacker (simulasi)', 'g'); break;
+      case 'id': print('uid=1000(WINBOY_ALI) gid=1000(WINBOY_ALI) groups=1000(WINBOY_ALI)'); break;
+      case 'uname': print('Linux localhost 6.1.75-android14 aarch64 Android'); break;
+      case 'date': print(new Date().toLocaleString('id-ID', { dateStyle:'full', timeStyle:'medium' })); break;
+      case 'echo': print(arg); break;
+      case 'history':
+        history.forEach(function(h,i){ print('  ' + (i+1) + '  ' + h); }); break;
+      case 'clear': output.innerHTML = ''; break;
+      case 'ping':
+        staggered([
+          'PING 127.0.0.1 (127.0.0.1) 56 bytes of data.',
+          '64 bytes from 127.0.0.1: icmp_seq=1 ttl=64 time=0.42 ms',
+          '64 bytes from 127.0.0.1: icmp_seq=2 ttl=64 time=0.38 ms',
+          '64 bytes from 127.0.0.1: icmp_seq=3 ttl=64 time=0.45 ms',
+          '--- 127.0.0.1 ping statistics ---',
+          '3 packets transmitted, 3 received, 0% packet loss',
+          '✅ Network : Connected ✔ (simulasi)'
+        ]); break;
+      case 'hack': case 'mission':
+        staggered([
+          '🚀 Ready for Next Mission...',
+          '[■□□□□□□□□□] 10%  memuat modul belajar...',
+          '[■■■■■□□□□□] 50%  Linux · Networking · Cyber Security',
+          '[■■■■■■■■■■] 100% semua modul aktif ✔',
+          'Ini simulasi aman di browser — tidak menyerang siapa pun.',
+          '"Think Different... Hack Better..." 👑'
+        ], 'g'); break;
+      case 'matrix':
+        matrixOn = !matrixOn;
+        if (reduced) drawHero(0);
+        print('Hujan Matrix: ' + (matrixOn ? 'NYALA' : 'MATI'), 'g'); break;
+      case 'theme': {
+        var themes = { green:'#00e63c', cyan:'#00e5ff', amber:'#ffb300', red:'#ff3b30' };
+        var t = themes[arg.toLowerCase()];
+        if (t){
+          document.documentElement.style.setProperty('--g', t);
+          document.documentElement.style.setProperty('--bright', t);
+          print('Tema warna: ' + arg.toLowerCase(), 'g');
+        } else print('Pilihan tema: green | cyan | amber | red', 'warn');
+        break;
+      }
+      case 'blog':
+        print('Membuka devxyz123.blogspot.com ...', 'g');
+        window.open('https://devxyz123.blogspot.com/', '_blank', 'noopener');
+        break;
+      case 'sudo':
+        print('WINBOY ALI tidak ada di file sudoers. Kejadian ini akan dilaporkan. 😎', 'warn'); break;
+      case 'pkg': case 'apt':
+        staggered(['Membaca daftar paket... Selesai (simulasi)',
+          'Semua paket sudah versi terbaru. ✔']); break;
+      case 'exit': case 'logout':
+        print('Sesi tetap terbuka. Sampai jumpa, WINBOY ALI. 👋', 'g'); break;
+      default:
+        print('bash: ' + base + ': command not found — ketik help', 'err');
+    }
+  }
+
+  form.addEventListener('submit', function(e){
+    e.preventDefault();
+    if (busy) return;
+    var v = input.value;
+    if (v.trim()){ history.push(v.trim()); hIdx = history.length; }
+    input.value = '';
+    run(v);
+    input.focus({ preventScroll:true });
+    scrollBottom();
+  });
+
+  input.addEventListener('keydown', function(e){
+    if (e.key === 'ArrowUp'){
+      e.preventDefault();
+      if (hIdx > 0){ hIdx--; input.value = history[hIdx] || ''; }
+    } else if (e.key === 'ArrowDown'){
+      e.preventDefault();
+      if (hIdx < history.length){ hIdx++; input.value = history[hIdx] || ''; }
+    } else if (e.key === 'Tab'){
+      e.preventDefault(); complete();
+    } else if (e.ctrlKey && (e.key === 'l' || e.key === 'L')){
+      e.preventDefault(); output.innerHTML = '';
+    } else if (e.ctrlKey && (e.key === 'c' || e.key === 'C')){
+      e.preventDefault(); echoCmd(input.value + '^C'); input.value = '';
+    }
+  });
+
+  var COMMANDS = ['help','sysinfo','banner','tools','modules','ls','cd','cat','pwd','whoami','date','ping','hack','matrix','theme','blog','echo','history','clear'];
+  function complete(){
+    var v = input.value.trim().toLowerCase();
+    if (!v) return;
+    var hits = COMMANDS.filter(function(c){ return c.indexOf(v) === 0; });
+    if (hits.length === 1) input.value = hits[0] + ' ';
+    else if (hits.length > 1) print(hits.join('   '), 'dim');
+  }
+
+  /* ---------- Tombol tambahan ---------- */
+  var ctrlOn = false, altOn = false;
+  var ctrlBtn = document.getElementById('ctrlbtn');
+  var altBtn  = document.getElementById('altbtn');
+  function setCtrl(v){ ctrlOn = v; ctrlBtn.classList.toggle('on', v); }
+  function setAlt(v){ altOn = v; altBtn.classList.toggle('on', v); }
+
+  document.querySelector('.extrakeys').addEventListener('click', function(e){
+    var btn = e.target.closest('button');
+    if (!btn) return;
+    var ch = btn.getAttribute('data-char');
+    if (ch){ insertText(ch); input.focus({ preventScroll:true }); return; }
+    switch(btn.getAttribute('data-key')){
+      case 'esc': input.value = ''; break;
+      case 'ctrl': setCtrl(!ctrlOn); break;
+      case 'alt': setAlt(!altOn); break;
+      case 'home': input.setSelectionRange(0,0); break;
+      case 'end': input.setSelectionRange(input.value.length, input.value.length); break;
+      case 'pgup': screenEl.scrollBy({ top:-screenEl.clientHeight*0.8 }); return;
+      case 'pgdn': screenEl.scrollBy({ top: screenEl.clientHeight*0.8 }); return;
+      case 'tab': complete(); break;
+      case 'up':
+        if (hIdx > 0){ hIdx--; input.value = history[hIdx] || ''; } break;
+      case 'down':
+        if (hIdx < history.length){ hIdx++; input.value = history[hIdx] || ''; } break;
+      case 'left': moveCaret(-1); break;
+      case 'right': moveCaret(1); break;
+    }
+    input.focus({ preventScroll:true });
+  });
+
+  function insertText(t){
+    var s = input.selectionStart || input.value.length;
+    input.value = input.value.slice(0,s) + t + input.value.slice(input.selectionEnd || s);
+    input.setSelectionRange(s+t.length, s+t.length);
+  }
+  function moveCaret(d){
+    var p = Math.max(0, Math.min(input.value.length, (input.selectionStart||0) + d));
+    input.setSelectionRange(p,p);
+  }
+
+  // CTRL/ALT aktif lalu ketik huruf: c = batal, l = clear, u = hapus baris
+  input.addEventListener('beforeinput', function(e){
+    if (!ctrlOn && !altOn) return;
+    if (e.inputType === 'insertText' && e.data){
+      e.preventDefault();
+      var k = e.data.toLowerCase();
+      if (ctrlOn && k === 'c'){ echoCmd(input.value + '^C'); input.value = ''; }
+      else if (ctrlOn && k === 'l'){ output.innerHTML = ''; }
+      else if (ctrlOn && k === 'u'){ input.value = ''; }
+      setCtrl(false); setAlt(false);
+    }
+  });
+
+  screenEl.addEventListener('click', function(e){
+    if (e.target.closest('a,button')) return;
+    if (!window.getSelection || !String(window.getSelection()))
+      input.focus({ preventScroll:true });
+  });
+
+  if (window.innerWidth > 700) input.focus({ preventScroll:true });
+})();
+</script>
+</body>
+</html>
